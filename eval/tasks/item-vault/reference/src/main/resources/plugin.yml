@@ -1,0 +1,13 @@
+name: EvalPlugin
+version: '1.0.0'
+main: com.example.eval.EvalPlugin
+api-version: '26.3'
+libraries:
+  - org.xerial:sqlite-jdbc:3.55.0.0
+permissions:
+  evalplugin.vault:
+    description: Open your own vault
+    default: true
+  evalplugin.vault.others:
+    description: Open the vaults of other players
+    default: op

@@ -4,7 +4,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadTasks, validateTask, staticResults, skillUsage, outcome, summarize } from '../../scripts/lib/eval.mjs';
+import { loadTasks, validateTask, staticResults, skillUsage, outcome, summarize, selfTestProblems } from '../../scripts/lib/eval.mjs';
 
 const task = {
   id: 'demo',
@@ -117,5 +117,37 @@ describe('outcome and summarize', () => {
     assert.match(md, /\| none \| 0\/1 \|/);
     assert.match(md, /\| demo \| 1\/1 \| 0\/1 \| 1\/1 \|/);
     assert.match(md, /\| demo \| none \| 1 \| no \|/);
+  });
+});
+
+describe('selfTestProblems', () => {
+  const graded = { compiled: true, compileErrors: [], static: [], runtime: { passed: 2, expected: 2, failed: [], errors: [] } };
+  const reference = { task: 'demo', condition: 'reference', ...graded };
+  const stub = { task: 'demo', condition: 'stub', ...graded, runtime: { passed: 0, expected: 2, failed: ['a', 'b'], errors: [] } };
+
+  it('accepts a task whose reference passes and whose stub fails', () => {
+    assert.deepEqual(selfTestProblems([reference, stub]), []);
+  });
+
+  it('reports a reference that does not pass, with the failed checks', () => {
+    const broken = { ...reference, runtime: { passed: 1, expected: 2, failed: ['a'], errors: ['boom'] } };
+    assert.deepEqual(selfTestProblems([broken, stub]), ['demo: the reference does not pass (fail): a; boom']);
+  });
+
+  it('reports a stub that passes: the checks accept a plugin that does nothing', () => {
+    assert.match(selfTestProblems([reference, { ...stub, runtime: graded.runtime }]).join('\n'), /demo: a plugin that does nothing passes/);
+  });
+
+  it('reports a stub that does not compile, because then no check ran', () => {
+    const uncompiled = { ...stub, compiled: false, compileErrors: ['error: x'], runtime: null };
+    assert.match(selfTestProblems([reference, uncompiled]).join('\n'), /demo: the stub does not compile: error: x/);
+  });
+
+  it('reports a unit whose runtime checks were skipped', () => {
+    assert.match(selfTestProblems([{ ...reference, runtime: null }, stub]).join('\n'), /demo: the reference does not pass/);
+  });
+
+  it('reports a task without a reference or stub result', () => {
+    assert.match(selfTestProblems([stub]).join('\n'), /demo: no reference result/);
   });
 });

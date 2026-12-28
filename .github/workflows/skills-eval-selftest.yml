@@ -1,0 +1,77 @@
+# Checks the evaluation itself (eval/, scripts/eval-score.mjs --self-test): every task's reference solution
+# must pass and a plugin that does nothing must fail. Starts no agent and costs nothing.
+name: Skills eval self-test
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "eval/**"
+      - "verify/build.gradle"
+      - "verify/eval/**"
+      - "verify/runtime/probe/**"
+      - "verify/runtime/support/**"
+      - "scripts/eval-score.mjs"
+      - "scripts/lib/eval.mjs"
+      - "scripts/lib/paper-server.mjs"
+      - "scripts/lib/probe-log.mjs"
+      - ".github/workflows/skills-eval-selftest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skills-eval-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  self-test:
+    name: Grade the reference solutions
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Gradle finds JDK 21 for the 1.21.11 task through its toolchains; the servers all run on 25
+      - name: Setup Java 21 and 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Cache Paper server
+        uses: actions/cache@v6
+        with:
+          path: |
+            verify/build/runtime/*/downloads
+            verify/build/runtime/*/base
+            verify/build/runtime/*/folia-downloads
+            verify/build/runtime/*/folia-base
+          key: paper-server-eval-${{ hashFiles('verify/build.gradle') }}
+
+      # Minecraft EULA accepted for the test servers: https://aka.ms/MinecraftEULA
+      - name: Grade
+        run: node scripts/eval-score.mjs --self-test --accept-eula
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: eval-self-test
+          path: |
+            verify/build/eval/self-test/results.json
+            verify/build/eval/self-test/gradle-*.log
+            verify/build/eval/self-test/*/*/*.log
+          retention-days: 7
