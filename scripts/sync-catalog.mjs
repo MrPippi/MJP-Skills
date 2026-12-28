@@ -185,6 +185,10 @@ for (const skill of registry.skills.filter(knownPlatform)) {
 const scenarioConfig = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'verify', 'runtime', 'scenarios.json'), 'utf8'));
 const runtimeWorkflow = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'skills-runtime.yml'), 'utf8');
 for (const scenario of scenarioConfig.scenarios) {
+  const isControl = scenario.expect === 'fail';
+  if (isControl !== scenario.id.startsWith('control-') || isControl !== Boolean(scenario.failures?.length)) {
+    problems.push(`verify/runtime/scenarios.json: ${scenario.id}: a negative control needs an id starting with control-, "expect": "fail" and failures; other scenarios have none of them`);
+  }
   for (const id of scenario.skills) {
     const skill = registry.skills.find((s) => s.id === id);
     if (!skill) {
@@ -197,7 +201,8 @@ for (const scenario of scenarioConfig.scenarios) {
     if (runtimeWorkflow.split(pathFilter).length - 1 < 2) problems.push(`.github/workflows/skills-runtime.yml: add ${pathFilter} to the pull_request and push paths`);
   }
   for (const name of scenario.plugins) {
-    const plugin = scenarioConfig.plugins[name];
+    const declared = scenarioConfig.plugins[name];
+    const plugin = declared?.like ? scenarioConfig.plugins[declared.like] : declared;
     if (!plugin) {
       problems.push(`verify/runtime/scenarios.json: ${scenario.id} uses undefined plugin ${name}`);
       continue;

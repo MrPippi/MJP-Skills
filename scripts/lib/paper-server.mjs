@@ -87,10 +87,13 @@ export function preparePaper(jar, baseDir, java) {
   }
 }
 
+/** Where the test server listens: loopback only. PROBE_SERVER_PORT lets two runs share a machine. */
+export const SERVER_ADDRESS = { host: '127.0.0.1', port: process.env.PROBE_SERVER_PORT ?? '25599' };
+
 const SERVER_PROPERTIES = {
   'online-mode': 'false',
-  'server-ip': '127.0.0.1',
-  'server-port': '25599',
+  'server-ip': SERVER_ADDRESS.host,
+  'server-port': SERVER_ADDRESS.port,
   'level-type': 'minecraft\\:flat',
   // spelled out: an empty preset makes the server log "No key layers" and fall back to the default
   'generator-settings': JSON.stringify({
@@ -107,6 +110,7 @@ const SERVER_PROPERTIES = {
   'view-distance': '3',
   'simulation-distance': '3',
   'max-players': '1',
+  'white-list': 'false',   // on by default since 26.x; the server only listens on loopback
   'enable-query': 'false',
   'enable-rcon': 'false',
 };
@@ -129,22 +133,31 @@ export function newServerDir(baseDir, jar, dir, pluginJars) {
   for (const plugin of pluginJars) fs.copyFileSync(plugin, path.join(dir, 'plugins', path.basename(plugin)));
 }
 
+const READY_LINE = /\]: Done \([\d.]+s\)!/;
+
 /**
  * Starts the server in `dir` and resolves when it exits (or is killed after `timeoutMs`).
- * The console output is written to `logFile` and returned as lines.
+ * The console output is written to `logFile` and returned as lines. `onReady` is called once, when players can
+ * join, with a function that stops the server.
  */
-export function runServer(dir, java, logFile, timeoutMs) {
+export function runServer(dir, java, logFile, timeoutMs, onReady = () => {}) {
   return new Promise((resolve, reject) => {
     // IReallyKnowWhatIAmDoingISwear skips the 20 s pause Paper adds when a build is a few weeks old
     const args = ['-Xms512M', '-Xmx2G', '-DIReallyKnowWhatIAmDoingISwear=true', '-jar', 'paper.jar', '--nogui'];
     const child = spawn(java, args, { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] });
     const log = fs.createWriteStream(logFile);
     let output = '';
+    let ready = false;
     const collect = (chunk) => {
       const text = chunk.toString('utf8');
       output += text;
       log.write(text);
+      if (!ready && READY_LINE.test(output)) {
+        ready = true;
+        onReady(() => child.exitCode === null && child.stdin.write('stop\n'));
+      }
     };
+    child.stdin.on('error', () => {});   // the server exited just before it was told to stop
     child.stdout.on('data', collect);
     child.stderr.on('data', collect);
     let timedOut = false;

@@ -1,0 +1,5 @@
+name: ShopClientProbe
+version: '1.0'
+main: com.example.probe.shop.ShopClientProbe
+api-version: '${apiVersion}'
+depend: [ShopGui]

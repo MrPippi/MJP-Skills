@@ -1,0 +1,5 @@
+# Negative control: the main class does not exist, so the plugin cannot be loaded.
+name: ControlLoadError
+version: '1.0'
+main: com.example.control.DoesNotExist
+api-version: '${apiVersion}'

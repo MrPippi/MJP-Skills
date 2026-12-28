@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### Added — 檢查「檢查本身」
+
+- 實機檢查新增 5 個對照組情境（`control-*`）：故意讓插件載入失敗，或在範本副本裡改出技能警告的錯誤，必須剛好回報宣告的失敗才算通過
+- `eval-score.mjs --self-test`：每個評測題目的參考解答必須通過、什麼都不做的插件必須失敗；不啟動 AI、不花額度。新增 `skills-eval-selftest.yml`，改到評測時自動執行
+
+### Added — 真的 Minecraft 客戶端（試行）
+
+- `runtime-check.mjs --client`：用 Fabric client game test 啟動真的 26.3 客戶端，加入測試用的 Paper 伺服器，以滑鼠與鍵盤操作，由伺服器端的探測插件判定結果
+- 第一個情境是 `paper-chest-gui` 的分頁選單（左鍵、Shift 點擊、數字鍵、副手鍵、翻頁、關閉），另有拿掉點擊防護的對照組。只在本機執行，CI 尚未啟用
+
 ## [7.13.0] - 2026-12-24
 
 技能庫 registry 版本 `7.12.1` → `7.13.0`。共 49 個技能（NMS 16、Paper API 33）。
