@@ -43,7 +43,7 @@ MJP-Skills/
 │       ├── nms/
 │       └── paper/
 ├── Skills/                              ← Canonical source
-│   ├── skills-registry.yml              ← v7.13.0，49 個技能（paper-nms + paper-api）
+│   ├── skills-registry.yml              ← v7.13.1，49 個技能（paper-nms + paper-api）
 │   ├── _shared/
 │   │   ├── nms-threading.md
 │   │   ├── nms-obfuscation.md
@@ -118,7 +118,7 @@ MJP-Skills/
 
 ## Skills Index
 
-所有技能以 `Skills/skills-registry.yml`（v7.13.0）為準（共 49 個：NMS 16 個、Paper API 33 個）。✅ = 已同步至 `.claude/skills/`。
+所有技能以 `Skills/skills-registry.yml`（v7.13.1）為準（共 49 個：NMS 16 個、Paper API 33 個）。✅ = 已同步至 `.claude/skills/`。
 
 **NMS 技能**（`platform: paper-nms`，`Skills/nms/`）
 
