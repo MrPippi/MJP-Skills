@@ -13,6 +13,7 @@ on:
       - "verify/runtime/support/**"
       - "scripts/eval-score.mjs"
       - "scripts/lib/eval.mjs"
+      - "scripts/lib/gradle.mjs"
       - "scripts/lib/paper-server.mjs"
       - "scripts/lib/probe-log.mjs"
       - ".github/workflows/skills-eval-selftest.yml"
