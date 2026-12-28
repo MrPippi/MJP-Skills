@@ -10,7 +10,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Zombie;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -140,11 +139,12 @@ public final class SchedulingProbe extends Probe {
         });
     }
 
+    /** Without random data: a baby zombie may come riding a chicken, and Folia's teleportAsync refuses riders. */
     private Zombie spawnZombie(World world, Location at) {
-        Zombie zombie = (Zombie) world.spawnEntity(at, EntityType.ZOMBIE);
-        zombie.setAI(false);
-        zombie.setPersistent(true);
-        return zombie;
+        return world.spawn(at, Zombie.class, false, zombie -> {
+            zombie.setAI(false);
+            zombie.setPersistent(true);
+        });
     }
 
     private boolean rejectsZeroDelay() {

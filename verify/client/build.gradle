@@ -1,0 +1,46 @@
+// Runs a real Minecraft client (Fabric client game tests) against the Paper server that
+// scripts/runtime-check.mjs --client starts. Not a mod to install: it only exists for the checks.
+//
+//   ../gradlew runClientGameTest -PclientScenario=shop-menu -PserverAddress=127.0.0.1:25599
+
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+group = 'com.example'
+version = '1.0.0'
+
+def minecraftVersion = '26.3'
+def fabricLoaderVersion = '0.20.1'
+def fabricApiVersion = "0.170.0+${minecraftVersion}"
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    implementation "net.fabricmc:fabric-loader:${fabricLoaderVersion}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'mjp-skills-client'
+        enableGameTests = false
+        enableClientGameTests = true
+        // The test server's EULA is accepted by runtime-check.mjs --accept-eula; no server runs in here
+        eula = false
+    }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(25)
+}
+
+tasks.named('runClientGameTest') {
+    systemProperty 'probe.scenario', providers.gradleProperty('clientScenario').getOrElse('')
+    systemProperty 'probe.server', providers.gradleProperty('serverAddress').getOrElse('')
+}

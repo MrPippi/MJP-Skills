@@ -1,0 +1,5 @@
+name: EvalPlugin
+version: '1.0.0'
+main: com.example.eval.EvalPlugin
+bootstrapper: com.example.eval.EvalBootstrap
+api-version: '26.3'

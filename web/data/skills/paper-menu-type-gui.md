@@ -4,7 +4,7 @@ title: Paper MenuType GUI
 titleZh: Paper 原版介面
 description: Paper MenuType vanilla menus - open portable crafting tables, anvils, stonecutters, smithing tables, grindstones, looms, cartography tables and custom merchant screens without a block, with anvil cost limits and the temporary block-entity caveat.
 descriptionZh: Paper MenuType 原版介面：不需要方塊就開啟可攜式工作台、鐵砧、切石機、鍛造台、砂輪、織布機、製圖台與自訂交易介面，並處理鐵砧花費上限與方塊實體類介面的暫存陷阱。
-version: "1.1.0"
+version: "1.1.1"
 status: active
 category: paper-ui
 categoryLabel: Paper 介面
@@ -56,8 +56,11 @@ player.openInventory(MenuType.CRAFTING.builder().title(Component.text("Portable 
 
 ```java
 AnvilView view = MenuType.ANVIL.builder().title(Component.text("Portable Anvil")).build(player);
-view.setMaximumRepairCost(100);   // 原版上限 40
-// PrepareAnvilEvent 會重算，必須在事件中再套用一次
+view.setMaximumRepairCost(100);   // 原版上限 40；開啟前設定一次即可
+
+// 客戶端不知道上限已提高：價格 40 以上一律顯示紅字 Too Expensive!（物品仍可取出）
+// 在 PrepareAnvilEvent 把收費壓在 39，畫面才會顯示正常價格
+if (event.getView().getRepairCost() > 39) event.getView().setRepairCost(39);
 ```
 
 ### TradeMenu.java（自訂交易）

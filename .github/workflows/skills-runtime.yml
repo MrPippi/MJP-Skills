@@ -23,6 +23,9 @@ on:
       - "Skills/paper/paper-display-entities/**"
       - "Skills/paper/paper-custom-advancements/**"
       - "Skills/paper/paper-chest-gui/**"
+      - "Skills/paper/paper-dialog-ui/**"
+      - "Skills/paper/paper-resource-pack/**"
+      - "Skills/paper/paper-menu-type-gui/**"
       - "Skills/paper/paper-economy-ledger/**"
       - "Skills/paper/paper-safe-teleport/**"
       - "Skills/paper/paper-scoreboard/**"
@@ -31,6 +34,7 @@ on:
       - "Skills/paper/paper-temporary-inventory/**"
       - "Skills/paper/paper-mysql-pool/**"
       - "Skills/nms/nms-custom-entity/**"
+      - "Skills/nms/nms-custom-menu/**"
       - "Skills/nms/nms-block-entity/**"
       - "Skills/nms/nms-packet-interceptor/**"
       - "Skills/nms/nms-scoreboard/**"
@@ -60,6 +64,9 @@ on:
       - "Skills/paper/paper-display-entities/**"
       - "Skills/paper/paper-custom-advancements/**"
       - "Skills/paper/paper-chest-gui/**"
+      - "Skills/paper/paper-dialog-ui/**"
+      - "Skills/paper/paper-resource-pack/**"
+      - "Skills/paper/paper-menu-type-gui/**"
       - "Skills/paper/paper-economy-ledger/**"
       - "Skills/paper/paper-safe-teleport/**"
       - "Skills/paper/paper-scoreboard/**"
@@ -68,6 +75,7 @@ on:
       - "Skills/paper/paper-temporary-inventory/**"
       - "Skills/paper/paper-mysql-pool/**"
       - "Skills/nms/nms-custom-entity/**"
+      - "Skills/nms/nms-custom-menu/**"
       - "Skills/nms/nms-block-entity/**"
       - "Skills/nms/nms-packet-interceptor/**"
       - "Skills/nms/nms-scoreboard/**"
@@ -176,4 +184,67 @@ jobs:
           path: |
             verify/build/runtime/${{ matrix.mc }}/*/*.log
             verify/build/runtime/${{ matrix.mc }}/*/logs/
+          retention-days: 7
+
+  client:
+    name: Real client 26.3
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MC: "26.3"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Cache Paper server
+        uses: actions/cache@v6
+        with:
+          path: |
+            verify/build/runtime/${{ env.MC }}/downloads
+            verify/build/runtime/${{ env.MC }}/base
+          key: paper-server-client-${{ env.MC }}-${{ hashFiles('verify/build.gradle') }}
+
+      # The runner has no screen and no graphics card: Fabric Loom uses xvfb-run in CI, Mesa draws in software
+      - name: Install a virtual screen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri mesa-vulkan-drivers
+
+      - name: Extract templates
+        run: node scripts/extract-skill-java.mjs "$MC"
+
+      - name: Build probe plugins
+        working-directory: verify
+        run: ./gradlew buildRuntimePlugins -Pmc="$MC"
+
+      # Downloads the game first, so that this does not count towards a scenario's time limit
+      - name: Build client
+        working-directory: verify
+        run: ./gradlew -p client gametestClasses downloadAssets
+
+      - name: Play on Paper
+        run: node scripts/runtime-check.mjs "$MC" --accept-eula --client-only
+
+      - name: Upload logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: client-logs-${{ env.MC }}
+          path: |
+            verify/build/runtime/${{ env.MC }}/*client/*.log
+            verify/build/runtime/${{ env.MC }}/*client/screenshots/
           retention-days: 7

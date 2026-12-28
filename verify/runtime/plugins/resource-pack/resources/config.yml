@@ -1,0 +1,7 @@
+# The probe writes the real settings before this plugin starts
+pack:
+  name: main
+  url: "http://127.0.0.1/pack.zip"
+  sha1: ""
+  required: true
+  prompt: ""

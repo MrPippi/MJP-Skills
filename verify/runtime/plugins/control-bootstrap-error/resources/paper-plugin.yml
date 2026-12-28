@@ -1,0 +1,5 @@
+name: ControlBootstrapError
+version: '1.0'
+main: com.example.control.BootstrapErrorPlugin
+bootstrapper: com.example.control.BootstrapError
+api-version: '${apiVersion}'

@@ -85,4 +85,7 @@ yarn-error.log*
 # =============================================================================
 verify/build/
 verify/.gradle/
+# holds copies of the Minecraft jars: must never be committed
+verify/client/.gradle/
+verify/client/build/
 !verify/gradle/wrapper/gradle-wrapper.jar

@@ -34,6 +34,7 @@ MJP-Skills/
 │   ├── skills-compile.yml               ← 範本對 26.3／1.21.11 編譯＋片段 import 檢查＋MockBukkit 測試（改到 Skills/、verify/、docs/paper-nms/ 時）
 │   ├── skills-canary.yml                ← 每週一：有更新的 Paper dev bundle（新 build 或下一版 beta）時先編譯一次，不擋 PR
 │   ├── skills-eval.yml                  ← 手動觸發：跑 eval/ 評測（使用 Claude 訂閱額度）
+│   ├── skills-eval-selftest.yml         ← 改到 eval/ 時：確認評測本身沒壞（參考解答要通過、空插件要失敗；不啟動 AI）
 │   └── skills-runtime.yml               ← 在真的 Paper（部分情境另跑 Folia）伺服器上跑 verify/runtime/ 的情境（改到涵蓋的技能時、每週一），不擋 PR
 ├── .claude/
 │   └── skills/                          ← Claude Code 執行時（49 個技能，與 Skills/ 同步）
@@ -60,13 +61,14 @@ MJP-Skills/
 │   ├── canary-bundle.mjs                ← 找出 Paper 最新 dev bundle（skills-canary.yml 用）
 │   ├── runtime-check.mjs                ← 下載 Paper／Folia 伺服器、跑 verify/runtime/ 情境並判讀結果（需 --accept-eula）
 │   ├── eval-generate.mjs                ← 評測第 1 步：讓 AI 在有／無技能下各寫一次 eval/tasks/ 的題目
-│   ├── eval-score.mjs                   ← 評測第 2 步：編譯、靜態檢查、實機檢查並產生報告
-│   └── lib/                             ← registry.mjs（不依賴 YAML 套件的 registry 讀取）、paper-server.mjs（下載與啟動伺服器）、probe-log.mjs（判讀探測結果）、eval.mjs（評測題目與評分）
+│   ├── eval-score.mjs                   ← 評測第 2 步：編譯、靜態檢查、實機檢查並產生報告；--self-test 檢查評測本身
+│   └── lib/                             ← registry.mjs（不依賴 YAML 套件的 registry 讀取）、paper-server.mjs（下載與啟動伺服器）、probe-log.mjs（判讀探測結果）、game-client.mjs（啟動真客戶端）、gradle.mjs（呼叫 gradlew）、eval.mjs（評測題目與評分）
 ├── verify/                              ← Gradle 專案：對指定版本 dev bundle 編譯抽出的範本
 │   ├── eval/                            ← 評測插件與檢查插件的建置（eval.gradle）
+│   ├── client/                          ← 真的 Minecraft 客戶端（Fabric client game test，獨立 Gradle 專案，目前只有 26.3），由 runtime-check.mjs --client 啟動
 │   ├── mockbukkit/                      ← MockBukkit 測試用的資源（<技能 ID>/plugin.yml）
-│   └── runtime/                         ← 實機檢查：scenarios.json（情境）、probe/（Probe 基底類別）、support/（共用測試工具，client/ 為沒有網路的線上玩家 TestClient）、plugins/<名稱>/（探測插件與描述檔）
-├── eval/                                ← 技能效果評測：README.md（方法）、RESULTS.md（結果）、tasks/（題目與檢查）、workspace/（給 AI 的空白專案）
+│   └── runtime/                         ← 實機檢查：scenarios.json（情境）、probe/（Probe 基底類別）、support/（共用測試工具，client/ 為沒有網路的線上玩家 TestClient、real-client/ 為真客戶端情境的基底類別 ClientProbe）、plugins/<名稱>/（探測插件與描述檔；control-* 是故意寫壞的對照組）
+├── eval/                                ← 技能效果評測：README.md（方法）、RESULTS.md（結果）、tasks/（題目、檢查、reference/ 參考解答）、stub/（什麼都不做的插件）、workspace/（給 AI 的空白專案）
 ├── docs/
 │   └── paper-nms/                       ← NMS API 速查表（深度參考資料）
 │       ├── packets.md                   ← Clientbound/Serverbound 封包目錄
@@ -306,7 +308,10 @@ Paper API 技能（`Skills/paper/`）使用相同結構，差異：`name: paper-
 8. 在 `web/data/skills/<slug>.md` 新增網站頁面（frontmatter 的 `version`、`category`、`triggerKeywords` 與 registry 一致；只支援部分版本時加 `mcVersions`）、在 `web/data/skills/en/<slug>.md` 新增英文內文（只含內文、不含 frontmatter、不得有中文），在 8 份 README 目錄、本檔 Skills Index、`Skills/paper-api/PLATFORM.md` 技能清單各加一列，然後執行 `node scripts/sync-catalog.mjs` 更新各處技能數量與 registry 版本。網站測試的預期值直接讀 registry，不必手改；`web/tests/catalog.test.ts` 以 `--check` 檢查以上是否一致
 9. 範本對 1.21.11 與 26.3 實際編譯驗證：`node scripts/extract-skill-java.mjs <版本>` 後在 `verify/` 執行 `./gradlew compileSkills -Pmc=<版本>`（26.3 用 JDK 25、1.21.11 用 JDK 21；CI `skills-compile.yml` 也會跑）。只編譯含 `package` 的完整檔案；片段（以及 `docs/paper-nms/`）的 import 由 `./gradlew checkSnippetImports -Pmc=<版本>` 對同一 classpath 檢查類別是否存在（`com.example.*` 與 JDK 除外）；`SKILL.md` 與 `template.md` 合為一組，examples.md 的同名類別會覆蓋該組版本另成一組編譯。Paper API 技能不得 import NMS（抽取時檢查）。
    範本含 `import org.mockbukkit.` 的技能改對 `paper-api`＋MockBukkit 編譯（不用 dev bundle），其中的 JUnit 測試由 `./gradlew testSkills -Pmc=<版本>` 實際執行，有測試被跳過也算失敗；MockBukkit 版本寫在 `verify/build.gradle` 的 `targets`，升級 dev bundle 時一併確認
-   不需真的遊戲客戶端就能在伺服器上驗證的行為（世界、配方、物品元件、registry、GUI、計分板、生物 AI、資料庫等；需要線上玩家時用 `support/client/` 的 `TestClient`），可在 `verify/runtime/` 加實機情境：`scenarios.json` 加一筆（插件取自哪個抽出的範本組、哪些套件進 jar、是否加入 `support/` 的共用工具、伺服器啟動幾次、預期通過幾項檢查；`"server": "folia"` 改在 Folia 上執行；`requiresEnv` 列出需要的環境變數，本機沒設定就略過、CI 沒設定算失敗，例如 `mysql-pool` 的資料庫），在 `verify/runtime/plugins/<名稱>/` 放描述檔（`api-version: '${apiVersion}'`）與繼承 `com.example.probe.Probe` 的探測類別，並把技能路徑加進 `skills-runtime.yml` 的 `paths`（`sync-catalog --check` 會檢查）。本機執行：`./gradlew buildRuntimePlugins -Pmc=26.3` 後 `node scripts/runtime-check.mjs 26.3 --accept-eula`（會接受 Minecraft EULA）
+   不需真的遊戲客戶端就能在伺服器上驗證的行為（世界、配方、物品元件、registry、GUI、計分板、生物 AI、資料庫等；需要線上玩家時用 `support/client/` 的 `TestClient`），可在 `verify/runtime/` 加實機情境：`scenarios.json` 加一筆（插件取自哪個抽出的範本組、哪些套件進 jar、是否加入 `support/` 的共用工具、伺服器啟動幾次、預期通過幾項檢查；`"server": "folia"` 改在 Folia 上執行；`requiresEnv` 列出需要的環境變數，本機沒設定就略過、CI 沒設定算失敗，例如 `mysql-pool` 的資料庫），在 `verify/runtime/plugins/<名稱>/` 放描述檔（`api-version: '${apiVersion}'`）與繼承 `com.example.probe.Probe` 的探測類別，並把技能路徑加進 `skills-runtime.yml` 的 `paths`（`sync-catalog --check` 會檢查）。
+   重要的檢查另加**對照組**，證明檢查真的抓得到錯：`plugins` 加一個 `control-<名稱>`，用 `like` 指向原本的插件、`replace` 在範本副本裡改出技能警告的錯誤（`find` 必須剛好出現一次，否則建置失敗）；情境 ID 以 `control-` 開頭，寫 `"expect": "fail"` 與 `failures`（必須失敗的檢查，正規表示式），除此之外不可有其他失敗。
+   需要真的滑鼠、鍵盤或畫面時，情境加 `"client": "<名稱>"`，並在 `verify/client/src/gametest/java/com/example/client/` 寫同名的客戶端操作（`ClientChecks` 負責加入伺服器）；是否正確仍由伺服器端繼承 `ClientProbe`（`support/real-client`）的探測插件判定。滑鼠操作用 `Slots`／`Widgets`：Fabric 的 `TestInput` 送出的滑鼠事件不帶修飾鍵，`holdShift()` 後點擊只是一般點擊，Shift 點擊要用 `Slots.shiftClick`，並在伺服器端以 `clickTypes` 核對。伺服器端看不到的事（開著哪個畫面、按鈕位置）由客戶端用聊天訊息回報。這類情境只在加上 `--client`（全部）或 `--client-only`（只跑這類）時執行，本機會開啟遊戲視窗；CI 由 `skills-runtime.yml` 的 `client` 工作在虛擬螢幕上執行，截圖附在該次執行的 artifact。
+   本機執行：`./gradlew buildRuntimePlugins -Pmc=26.3` 後 `node scripts/runtime-check.mjs 26.3 --accept-eula`（會接受 Minecraft EULA）
 
 ---
 

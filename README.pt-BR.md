@@ -28,7 +28,7 @@ Cada skill é um `SKILL.md` com um modelo de código, a configuração de build,
 ## Destaques
 
 - **Compilação verificada**: a CI compila todo modelo completo contra o Paper **1.21.11** e **26.3** a cada alteração; as linhas específicas de cada versão são marcadas no próprio código.
-- **Verificado em servidor**: as skills cujo comportamento pode ser verificado em um servidor (mundos, receitas, componentes de itens, registros, comandos, armazenamento, GUIs, placares, IA de mobs, o agendador do Folia) também rodam em um servidor Paper real, com um jogador online simulado ou um banco de dados MySQL / MariaDB real quando necessário, e no Folia quando faz diferença; os cenários ficam em [`verify/runtime/`](verify/runtime).
+- **Verificado em servidor**: as skills cujo comportamento pode ser verificado em um servidor (mundos, receitas, componentes de itens, registros, comandos, armazenamento, GUIs, placares, IA de mobs, o agendador do Folia) também rodam em um servidor Paper real, com um jogador online simulado, um cliente de Minecraft real ou um banco de dados MySQL / MariaDB real quando necessário, e no Folia quando faz diferença; os cenários ficam em [`verify/runtime/`](verify/runtime).
 - **Nomes oficiais da Mojang**: o código NMS usa o Paperweight userdev e os nomes que o Minecraft distribui sem ofuscação desde a 26.1.
 - **Seguro entre threads por design**: cada skill informa em qual thread cada chamada é executada (principal, Netty IO ou assíncrona).
 - **Independente de ferramenta**: o formato aberto [Agent Skills](https://agentskills.io) funciona com Claude Code, OpenAI Codex, Cursor, GitHub Copilot, Gemini CLI e outras.

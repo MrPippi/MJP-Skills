@@ -54,6 +54,9 @@ export function validateTask(task) {
   if (task.id && fs.existsSync(TASKS_DIR) && !fs.existsSync(path.join(TASKS_DIR, task.id, 'probe', 'resources', 'plugin.yml'))) {
     problems.push(`eval/tasks/${task.id}/probe/resources/plugin.yml is missing`);
   }
+  if (task.id && !fs.existsSync(path.join(TASKS_DIR, task.id, 'reference', 'src', 'main', 'java'))) {
+    problems.push(`eval/tasks/${task.id}/reference/src/main/java is missing (a solution that passes, for eval-score.mjs --self-test)`);
+  }
   return problems;
 }
 
@@ -120,6 +123,32 @@ export function outcome(result) {
   const runtime = result.runtime;
   const runtimeOk = runtime !== null && runtime.errors.length === 0 && runtime.passed === runtime.expected;
   return staticOk && runtimeOk ? 'pass' : 'fail';
+}
+
+/** What `--self-test` grades per task: a known good solution, and a plugin that does nothing. */
+export const SELF_TEST_CONDITIONS = ['reference', 'stub'];
+
+function failureDetails(result) {
+  if (!result.compiled) return result.compileErrors;
+  if (!result.runtime) return ['the runtime checks were not run'];
+  return [...result.static.filter((c) => !c.ok).map((c) => c.id), ...result.runtime.failed, ...result.runtime.errors];
+}
+
+/**
+ * Problems with the checks themselves, from a graded self-test run; empty when every task's reference passes and
+ * its stub compiles but fails.
+ */
+export function selfTestProblems(results) {
+  const problems = [];
+  for (const task of new Set(results.map((r) => r.task))) {
+    const [reference, stub] = SELF_TEST_CONDITIONS.map((condition) => results.find((r) => r.task === task && r.condition === condition));
+    if (!reference) problems.push(`${task}: no reference result`);
+    else if (outcome(reference) !== 'pass') problems.push(`${task}: the reference does not pass (${outcome(reference)}): ${failureDetails(reference).join('; ')}`);
+    if (!stub) problems.push(`${task}: no stub result`);
+    else if (!stub.compiled) problems.push(`${task}: the stub does not compile: ${stub.compileErrors.join('; ')}`);
+    else if (outcome(stub) === 'pass') problems.push(`${task}: a plugin that does nothing passes`);
+  }
+  return problems;
 }
 
 const yesNo = (value) => (value ? 'yes' : 'no');

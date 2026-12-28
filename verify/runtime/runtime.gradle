@@ -9,27 +9,57 @@
 // same classpath as compileSkills. The jar keeps only the packages listed in `include`, plus
 // runtime/plugins/<name>/resources (descriptors get ${apiVersion} = the target version).
 // Jars go to build/runtime-plugins/<mc>/<name>.jar.
+//
+// A plugin with `like` is a negative control: the plugin `like` names, built from a copy of its templates with the
+// deliberate mistakes in `replace` ({ file, find, with }). Each `find` must occur exactly once in its file, so a
+// template that changes cannot silently turn the control into a copy of the correct plugin.
 
 def mc = skillsTarget.mc
 def config = new groovy.json.JsonSlurper().parse(file('runtime/scenarios.json'))
+def controlsDir = layout.buildDirectory.dir("runtime-controls/${mc}")
 def used = config.scenarios.findAll { mc in it.mc }.collectMany { it.plugins }.toSet()
 def jarTasks = []
 
-config.plugins.each { String name, Map plugin ->
+def taskSuffix = { String name -> name.split('-').collect { it.capitalize() }.join() }
+
+/** Copies the templates of control plugin `name` and makes its mistakes in the copy. */
+def registerMistakes = { String name, List<File> templates, List<Map> replacements ->
+    tasks.register("runtime${taskSuffix(name)}Mistakes", Sync) {
+        from(templates)
+        into(controlsDir.map { it.dir(name) })
+        inputs.property('replacements', groovy.json.JsonOutput.toJson(replacements))
+        doLast {
+            replacements.each { Map r ->
+                def target = new File(destinationDir, r.file)
+                if (!target.exists()) throw new GradleException("${name}: ${r.file} is not in the templates")
+                def text = target.getText('UTF-8')
+                def count = text.split(java.util.regex.Pattern.quote(r.find), -1).length - 1
+                if (count != 1) throw new GradleException("${name}: expected exactly one \"${r.find}\" in ${r.file}, found ${count}")
+                target.setText(text.replace(r.find, r.with), 'UTF-8')
+            }
+        }
+    }
+}
+
+config.plugins.each { String name, Map declared ->
     if (!(name in used)) return
-    def templates = [plugin.templates].flatten().collect { new File(skillsTarget.extracted, it) }
+    def plugin = declared.like ? config.plugins[declared.like] : declared
+    if (!plugin) throw new GradleException("${name}: unknown plugin ${declared.like}")
+    def sources = declared.like ?: name
+    def extracted = [plugin.templates].flatten().collect { new File(skillsTarget.extracted, it) }
+    def templates = declared.like ? [registerMistakes(name, extracted, declared.replace)] : extracted
     def support = (plugin.support ?: []).collect { file("runtime/support/${it}") }
-    def sourceSetName = 'runtime' + name.split('-').collect { it.capitalize() }.join()
+    def sourceSetName = 'runtime' + taskSuffix(name)
     def sourceSet = sourceSets.create(sourceSetName) {
-        java.srcDirs = templates + support + [file('runtime/probe'), file("runtime/plugins/${name}/src")]
-        resources.srcDirs = [file("runtime/plugins/${name}/resources")]
+        java.srcDirs = templates + support + [file('runtime/probe'), file("runtime/plugins/${sources}/src")]
+        resources.srcDirs = [file("runtime/plugins/${sources}/resources")]
         compileClasspath += sourceSets.main.compileClasspath
     }
     tasks.named(sourceSet.compileJavaTaskName) {
         options.encoding = 'UTF-8'
         options.release.set(skillsTarget.java)
         doFirst {
-            (templates + support).findAll { !it.isDirectory() }.each {
+            (extracted + support).findAll { !it.isDirectory() }.each {
                 throw new GradleException("${name}: ${it} is missing. Run: node ../scripts/extract-skill-java.mjs ${mc}")
             }
         }

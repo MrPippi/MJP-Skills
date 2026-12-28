@@ -1,0 +1,5 @@
+name: ResourcePackClientProbe
+version: '1.0'
+main: com.example.probe.pack.ResourcePackClientProbe
+api-version: '${apiVersion}'
+softdepend: [PackDelivery]

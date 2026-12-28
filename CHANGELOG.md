@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+### Added — 檢查「檢查本身」
+
+- 實機檢查新增 5 個對照組情境（`control-*`）：故意讓插件載入失敗，或在範本副本裡改出技能警告的錯誤，必須剛好回報宣告的失敗才算通過
+- `eval-score.mjs --self-test`：每個評測題目的參考解答必須通過、什麼都不做的插件必須失敗；不啟動 AI、不花額度。新增 `skills-eval-selftest.yml`，改到評測時自動執行
+
+### Added — 真的 Minecraft 客戶端（試行）
+
+- `runtime-check.mjs --client`：用 Fabric client game test 啟動真的 26.3 客戶端，加入測試用的 Paper 伺服器，以滑鼠與鍵盤操作，由伺服器端的探測插件判定結果
+- 第一個情境是 `paper-chest-gui` 的分頁選單（左鍵、Shift 點擊、數字鍵、副手鍵、翻頁、關閉），另有拿掉點擊防護的對照組
+- 第二個情境是 `paper-dialog-ui`：填寫並送出表單（文字、開關、滑桿、選項）、確認頁按鈕位置與 Esc、暫停選單的自訂頁面，另有對照組
+- 另外三個情境：`paper-resource-pack`（提示、下載、加入前套用、更新取代舊包、載入失敗時中斷連線）、`paper-menu-type-gui`（鐵砧、共用庫存商店）、`nms-custom-menu`（各種取物方式與拖曳），各有對照組
+- `skills-runtime.yml` 新增 `client` 工作，在 CI 的虛擬螢幕上執行，並保留截圖；`--client-only` 只跑需要客戶端的情境
+
+### Fixed — paper-menu-type-gui 1.1.1
+
+- 提高鐵砧花費上限後，客戶端對 40 級以上仍顯示「Too Expensive!」（物品其實拿得到），原說明的「在 `PrepareAnvilEvent` 重新套用上限」沒有作用。範本改為可限制收費上限（預設 39），畫面顯示正常價格。由真客戶端檢查發現，兩個版本的伺服器程式碼相同
+
 ## [7.13.0] - 2026-12-24
 
 技能庫 registry 版本 `7.12.1` → `7.13.0`。共 49 個技能（NMS 16、Paper API 33）。

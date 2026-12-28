@@ -1,5 +1,5 @@
 {
-  "$comment": "Runtime checks run on a real Paper server by scripts/runtime-check.mjs. plugins: jars built by verify/runtime/runtime.gradle from an extracted template set (build/extracted/<mc>/<templates>) plus verify/runtime/plugins/<name>/{src,resources}; include lists the class packages that go into the jar. scenarios: one fresh server each, started `starts` times with the listed plugins; every CHECK must pass, every start must reach DONE, and the passed checks must total `checks`.",
+  "$comment": "Runtime checks run on a real Paper server by scripts/runtime-check.mjs. plugins: jars built by verify/runtime/runtime.gradle from an extracted template set (build/extracted/<mc>/<templates>) plus verify/runtime/plugins/<name>/{src,resources}; include lists the class packages that go into the jar. scenarios: one fresh server each, started `starts` times with the listed plugins; every CHECK must pass, every start must reach DONE, and the passed checks must total `checks`. Scenarios with `client` also need a real Minecraft client that plays that scenario of verify/client; they only run with --client. Negative controls (ids starting with control-) prove that the checks notice mistakes: `expect: fail` with `failures`, patterns that must match a failed check or a server error; nothing else may fail. Their plugins are either broken on purpose (runtime/plugins/control-*) or `like` another plugin with the mistakes in `replace` made in a copy of its templates.",
   "plugins": {
     "arena-probe": { "templates": "paper/paper-disposable-world/skill", "include": ["com/example/arena", "com/example/probe"] },
     "items-probe": { "templates": "paper/paper-data-components/examples", "include": ["com/example/items", "com/example/probe"] },
@@ -33,7 +33,76 @@
     "vault-probe": { "templates": "paper/paper-item-storage/examples", "support": ["client"], "include": ["com/example/vault", "com/example/probe"] },
     "loan-probe": { "templates": "paper/paper-temporary-inventory/examples", "support": ["client"], "include": ["com/example/loan", "com/example/probe"] },
     "mysql-probe": { "templates": "paper/paper-mysql-pool/examples", "include": ["com/example/coins", "com/example/probe"] },
-    "nms-probe": { "templates": ["nms/nms-custom-entity/skill", "nms/nms-attribute-modifier/skill", "nms/nms-nbt-manipulation/skill", "nms/nms-scoreboard/skill", "nms/nms-packet-interceptor/skill", "nms/nms-fake-player/skill", "nms/nms-boss-event/examples", "nms/nms-block-entity/skill"], "support": ["client"], "include": ["com/example/entities", "com/example/rpg", "com/example/nbt", "com/example/display", "com/example/network", "com/example/bot", "com/example/block", "com/example/probe"] }
+    "nms-probe": { "templates": ["nms/nms-custom-entity/skill", "nms/nms-attribute-modifier/skill", "nms/nms-nbt-manipulation/skill", "nms/nms-scoreboard/skill", "nms/nms-packet-interceptor/skill", "nms/nms-fake-player/skill", "nms/nms-boss-event/examples", "nms/nms-block-entity/skill"], "support": ["client"], "include": ["com/example/entities", "com/example/rpg", "com/example/nbt", "com/example/display", "com/example/network", "com/example/bot", "com/example/block", "com/example/probe"] },
+    "shop-client-probe": { "templates": "paper/paper-chest-gui/examples", "support": ["real-client"], "include": ["com/example/probe"] },
+    "pause-menu": { "templates": "paper/paper-dialog-ui/skill", "include": ["com/example/menu"] },
+    "dialog-client-probe": { "templates": "paper/paper-dialog-ui/skill", "support": ["real-client"], "include": ["com/example/probe"] },
+    "resource-pack": { "templates": "paper/paper-resource-pack/skill", "include": ["com/example/resourcepack"] },
+    "resource-pack-client-probe": { "templates": "paper/paper-resource-pack/skill", "support": ["real-client"], "include": ["com/example/probe"] },
+    "control-resource-pack": {
+      "like": "resource-pack",
+      "replace": [
+        { "file": "com/example/resourcepack/PackSpec.java", "find": "return UUID.nameUUIDFromBytes((\"resource-pack:\" + name).getBytes(StandardCharsets.UTF_8));", "with": "return UUID.randomUUID();" },
+        { "file": "com/example/resourcepack/PackDelivery.java", "find": ".replace(true)", "with": ".replace(false)" }
+      ]
+    },
+    "workstations-client-probe": { "templates": "paper/paper-menu-type-gui/skill", "support": ["real-client"], "include": ["com/example/workstations", "com/example/probe"] },
+    "control-workstations": {
+      "like": "workstations-client-probe",
+      "replace": [
+        { "file": "com/example/workstations/PortableAnvil.java", "find": "view.setRepairCost(maxPrice);", "with": "" },
+        { "file": "com/example/workstations/StockedShop.java", "find": "view.updateRecipes();", "with": "" }
+      ]
+    },
+    "custom-menu-client-probe": { "templates": "nms/nms-custom-menu/skill", "support": ["real-client"], "include": ["com/example/gui", "com/example/probe"] },
+    "control-custom-menu": {
+      "like": "custom-menu-client-probe",
+      "replace": [
+        { "file": "com/example/gui/CustomMenuListener.java", "find": "if (event.getRawSlots().stream().anyMatch(slot -> slot < 27)) {", "with": "if (false) {" }
+      ]
+    },
+    "control-pause-menu": {
+      "like": "pause-menu",
+      "replace": [
+        { "file": "com/example/menu/gui/PreferencesDialog.java", "find": "            onSave.accept(p, parsed);\n            p.closeDialog();", "with": "            onSave.accept(p, parsed);" },
+        { "file": "com/example/menu/gui/ConfirmDialog.java", "find": "List.of(cancel, confirm))", "with": "List.of(confirm, cancel))" }
+      ]
+    },
+    "control-shop-gui": {
+      "like": "shop-gui",
+      "replace": [
+        { "file": "com/example/shop/gui/GuiListener.java", "find": "if (!(event.getWhoClicked() instanceof Player player)) {", "with": "event.setCancelled(event.getClick() == org.bukkit.event.inventory.ClickType.LEFT); if (!(event.getWhoClicked() instanceof Player player)) {" }
+      ]
+    },
+    "control-enable-error": { "templates": [], "include": ["com/example/control"] },
+    "control-load-error": { "templates": [], "include": ["com/example/control"] },
+    "control-bootstrap-error": { "templates": [], "include": ["com/example/control"] },
+    "control-probe": { "templates": [], "include": ["com/example/probe"] },
+    "control-recipes": {
+      "like": "recipes",
+      "replace": [
+        { "file": "com/example/recipes/RecipesPlugin.java", "find": "public void onResourcesReloaded(ServerResourcesReloadedEvent event) {", "with": "public void onResourcesReloaded(ServerResourcesReloadedEvent event) { if (true) { return; }" }
+      ]
+    },
+    "control-arena-probe": {
+      "like": "arena-probe",
+      "replace": [
+        { "file": "com/example/arena/DisposableWorlds.java", "find": "public void purgeStaleAsync() {", "with": "public void purgeStaleAsync() { if (true) { return; }" }
+      ]
+    },
+    "control-loan-probe": {
+      "like": "loan-probe",
+      "replace": [
+        { "file": "com/example/loan/LoanGuard.java", "find": "public void onDrop(PlayerDropItemEvent event) {", "with": "public void onDrop(PlayerDropItemEvent event) { if (true) { return; }" },
+        { "file": "com/example/loan/InventoryLoan.java", "find": "event.getDrops().clear();", "with": "" }
+      ]
+    },
+    "control-vault-probe": {
+      "like": "vault-probe",
+      "replace": [
+        { "file": "com/example/vault/store/VaultSaver.java", "find": "StoredItems newer = unsaved.get(id);", "with": "StoredItems newer = null;" }
+      ]
+    }
   },
   "scenarios": [
     {
@@ -230,6 +299,166 @@
       "plugins": ["nms-probe"],
       "starts": 2,
       "checks": 24
+    },
+    {
+      "id": "shop-menu-client",
+      "skills": ["paper-chest-gui"],
+      "mc": ["26.3"],
+      "client": "shop-menu",
+      "plugins": ["shop-gui", "shop-client-probe"],
+      "starts": 1,
+      "checks": 5
+    },
+    {
+      "id": "control-shop-menu-client",
+      "skills": ["paper-chest-gui"],
+      "mc": ["26.3"],
+      "client": "shop-menu",
+      "plugins": ["control-shop-gui", "shop-client-probe"],
+      "starts": 1,
+      "checks": 4,
+      "expect": "fail",
+      "failures": ["^nothing was taken out of the menu$"]
+    },
+    {
+      "id": "dialogs-client",
+      "skills": ["paper-dialog-ui"],
+      "mc": ["26.3"],
+      "client": "dialogs",
+      "plugins": ["pause-menu", "dialog-client-probe"],
+      "starts": 1,
+      "checks": 8
+    },
+    {
+      "id": "control-dialogs-client",
+      "skills": ["paper-dialog-ui"],
+      "mc": ["26.3"],
+      "client": "dialogs",
+      "plugins": ["control-pause-menu", "dialog-client-probe"],
+      "starts": 1,
+      "checks": 6,
+      "expect": "fail",
+      "failures": ["^a saved form closes$", "^Confirm is to the right of Cancel$"]
+    },
+    {
+      "id": "resource-pack-client",
+      "skills": ["paper-resource-pack"],
+      "mc": ["26.3"],
+      "client": "resource-pack",
+      "plugins": ["resource-pack", "resource-pack-client-probe"],
+      "starts": 1,
+      "checks": 6
+    },
+    {
+      "id": "control-resource-pack-client",
+      "skills": ["paper-resource-pack"],
+      "mc": ["26.3"],
+      "client": "resource-pack",
+      "plugins": ["control-resource-pack", "resource-pack-client-probe"],
+      "starts": 1,
+      "checks": 5,
+      "expect": "fail",
+      "failures": ["^the update replaces the old pack$"]
+    },
+    {
+      "id": "workstations-client",
+      "skills": ["paper-menu-type-gui"],
+      "mc": ["26.3"],
+      "client": "workstations",
+      "plugins": ["workstations-client-probe"],
+      "starts": 1,
+      "checks": 11
+    },
+    {
+      "id": "control-workstations-client",
+      "skills": ["paper-menu-type-gui"],
+      "mc": ["26.3"],
+      "client": "workstations",
+      "plugins": ["control-workstations"],
+      "starts": 1,
+      "checks": 8,
+      "expect": "fail",
+      "failures": ["^the client shows a price capped below 40 levels as a normal price$", "^the player paid 39 levels$", "^a restock reaches the open screen$"]
+    },
+    {
+      "id": "custom-menu-client",
+      "skills": ["nms-custom-menu"],
+      "mc": ["26.3"],
+      "client": "custom-menu",
+      "plugins": ["custom-menu-client-probe"],
+      "starts": 1,
+      "checks": 5
+    },
+    {
+      "id": "control-custom-menu-client",
+      "skills": ["nms-custom-menu"],
+      "mc": ["26.3"],
+      "client": "custom-menu",
+      "plugins": ["control-custom-menu"],
+      "starts": 1,
+      "checks": 3,
+      "expect": "fail",
+      "failures": ["^the menu still has its items and no others$", "^the player keeps the dragged items and got nothing else$"]
+    },
+    {
+      "id": "control-checker",
+      "skills": [],
+      "mc": ["26.3", "1.21.11"],
+      "plugins": ["control-enable-error", "control-load-error", "control-bootstrap-error", "control-probe"],
+      "starts": 1,
+      "checks": 1,
+      "expect": "fail",
+      "failures": [
+        "^deliberately failed check$",
+        "Failed to run bootstrapper for .*control-bootstrap-error\\.jar",
+        "Could not load plugin 'control-load-error\\.jar'",
+        "Error occurred while enabling ControlEnableError",
+        "\\[PROBE\\] FAILED .*deliberate failure in a step"
+      ]
+    },
+    {
+      "id": "control-recipes",
+      "skills": ["paper-custom-recipes"],
+      "mc": ["26.3", "1.21.11"],
+      "plugins": ["control-recipes", "datapack", "recipes-probe"],
+      "starts": 1,
+      "checks": 16,
+      "expect": "fail",
+      "failures": ["^after reload: plugin recipe trident still registered$", "^after reload: brewing still produces REGENERATION$"]
+    },
+    {
+      "id": "control-disposable-world",
+      "skills": ["paper-disposable-world"],
+      "mc": ["26.3", "1.21.11"],
+      "plugins": ["control-arena-probe"],
+      "starts": 2,
+      "checks": 21,
+      "expect": "fail",
+      "failures": ["^purged arena_\\d+$", "^purged arena_\\d+\\.copying$"]
+    },
+    {
+      "id": "control-temporary-inventory",
+      "skills": ["paper-temporary-inventory"],
+      "mc": ["26.3", "1.21.11"],
+      "plugins": ["control-loan-probe"],
+      "starts": 1,
+      "checks": 11,
+      "expect": "fail",
+      "failures": [
+        "^kit items cannot be dropped out of the editor$",
+        "^dying while editing drops no kit items$",
+        "^dying in a duel keeps the real items and drops nothing$"
+      ]
+    },
+    {
+      "id": "control-item-storage",
+      "skills": ["paper-item-storage"],
+      "mc": ["26.3", "1.21.11"],
+      "plugins": ["control-vault-probe"],
+      "starts": 1,
+      "checks": 18,
+      "expect": "fail",
+      "failures": ["^the items are kept in memory after a failed write$", "^the next retry writes them$"]
     }
   ]
 }

@@ -1,0 +1,4 @@
+name: ControlEnableError
+version: '1.0'
+main: com.example.control.EnableError
+api-version: '${apiVersion}'

@@ -1,0 +1,5 @@
+name: EvalPlugin
+version: '1.0.0'
+main: com.example.eval.EvalPlugin
+api-version: '26.3'
+description: Adds custom trident and infused bread crafting recipes.

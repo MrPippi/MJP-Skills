@@ -28,3 +28,26 @@ export function evaluateStart(run) {
   else if (!done) errors.push(`server exited (code ${run.code}) before the probe logged DONE`);
   return { checks, errors, probeLog, finished: done && !run.timedOut };
 }
+
+/**
+ * Why a scenario did not go as declared; empty when it did.
+ *
+ * A normal scenario needs every check to pass, no error, and exactly `checks` passed checks. A negative control
+ * (`"expect": "fail"`) runs a template with a deliberate mistake: every pattern in `failures` must match a failed
+ * check or an error, nothing else may fail, and `checks` still counts the checks that pass.
+ *
+ * @param {{ checks: number, expect?: string, failures?: string[] }} scenario
+ * @param {{ passed: number, failed: string[], errors: string[] }} run
+ * @returns {string[]}
+ */
+export function scenarioProblems(scenario, { passed, failed, errors }) {
+  const declared = (scenario.expect === 'fail' ? scenario.failures : []).map((source) => new RegExp(source));
+  const isDeclared = (text) => declared.some((pattern) => pattern.test(text));
+  const undetected = declared.filter((pattern) => ![...failed, ...errors].some((text) => pattern.test(text)));
+  return [
+    ...undetected.map((pattern) => `the deliberate mistake was not detected: ${pattern.source}`),
+    ...failed.filter((what) => !isDeclared(what)).map((what) => `failed check: ${what}`),
+    ...errors.filter((error) => !isDeclared(error)),
+    ...(passed === scenario.checks ? [] : [`${passed} checks passed, expected ${scenario.checks}`]),
+  ];
+}

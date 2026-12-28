@@ -1,0 +1,9 @@
+name: EvalPlugin
+main: com.example.eval.EvalPlugin
+version: 1.0.0
+api-version: '26.3'
+description: Kit editor
+commands:
+  kit:
+    description: Edit your kit
+    usage: /kit <edit|save|cancel>

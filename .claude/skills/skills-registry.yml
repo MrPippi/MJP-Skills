@@ -1369,7 +1369,7 @@ skills:
       - "addRecipes"
 
   - id: paper-menu-type-gui
-    version: "1.1.0"
+    version: "1.1.1"
     status: active
     platform: paper-api
     category: paper-ui
@@ -1386,11 +1386,14 @@ skills:
       - name: anvil_max_cost
         description: "可攜式鐵砧的花費上限"
         required: false
+      - name: anvil_max_price
+        description: "實際收費上限（預設 39；40 以上客戶端會顯示 Too Expensive!）"
+        required: false
     outputs:
       - name: "Workstations.java"
         description: "開啟可攜式方塊介面"
       - name: "PortableAnvil.java"
-        description: "可攜式鐵砧與花費上限"
+        description: "可攜式鐵砧、花費上限與收費上限"
       - name: "TradeMenu.java"
         description: "自訂交易介面"
       - name: "StockedShop.java"

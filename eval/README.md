@@ -58,6 +58,23 @@ node scripts/eval-score.mjs verify/build/eval/run1 --accept-eula       # accepts
 `eval-score.mjs` writes `results.json` (every check, compile error and the skills the agent used) and
 `summary.md` into the run folder. The GitHub Actions workflow `skills-eval.yml` runs both steps on demand.
 
+## Checking the checks
+
+```bash
+node scripts/eval-score.mjs --self-test --accept-eula                  # every task; no agent, no cost
+node scripts/eval-score.mjs --self-test --accept-eula --tasks recipes
+```
+
+The self-test grades two known plugins per task with the same steps as a real run:
+
+- `tasks/<id>/reference/`, a complete solution, must pass. If it fails, the probe or the task is broken;
+- `stub/`, a plugin that loads and does nothing, must fail. If it passes, the task measures nothing.
+
+The references are solutions agents wrote in earlier runs with the skills installed, chosen because they passed
+every check. They show that a task can be solved, not how a plugin should be written; use the skills for that.
+Agents never see them: each run works in a folder outside this repository. `skills-eval-selftest.yml` runs the
+self-test when a pull request changes the evaluation.
+
 ## Adding a task
 
 1. `tasks/<id>/task.json`: `skill` (registry id), `build` (`paper-api` or `paperweight`), `server`
@@ -66,7 +83,8 @@ node scripts/eval-score.mjs verify/build/eval/run1 --accept-eula       # accepts
    (`{ id, what, in: java|descriptor|any, require|forbid: regex }`).
 2. `tasks/<id>/probe/src/com/example/evalprobe/<Name>Probe.java` extending `com.example.probe.Probe`;
    call the plugin through `Target.call(...)`. `tasks/<id>/probe/resources/plugin.yml` names it.
-3. `npm test` in `web/` validates the task (`tests/eval.test.ts`).
+3. `tasks/<id>/reference/src/main/`: a solution that passes.
+4. `npm test` in `web/` validates the task (`tests/eval.test.ts`), then run the self-test for it (see above).
 
 When every run of a task fails the same check, suspect the probe first. `eval-score.mjs` can grade the same
 generated code again after a probe is fixed.

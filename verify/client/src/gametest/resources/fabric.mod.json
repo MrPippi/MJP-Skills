@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "mjp-skills-client",
+  "version": "1.0.0",
+  "name": "MJP Skills client checks",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["com.example.client.ClientChecks"]
+  }
+}

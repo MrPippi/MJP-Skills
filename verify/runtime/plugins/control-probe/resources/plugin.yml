@@ -1,0 +1,4 @@
+name: ControlProbe
+version: '1.0'
+main: com.example.probe.control.ControlProbe
+api-version: '${apiVersion}'

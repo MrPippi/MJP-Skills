@@ -1,0 +1,8 @@
+name: DialogClientProbe
+version: '1.0'
+main: com.example.probe.dialog.DialogClientProbe
+api-version: '${apiVersion}'
+depend: [PauseMenu]
+commands:
+  spawn:
+    description: The command behind the Spawn button of the pause menu dialog

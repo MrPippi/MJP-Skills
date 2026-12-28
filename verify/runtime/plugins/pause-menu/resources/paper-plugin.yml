@@ -1,0 +1,5 @@
+name: PauseMenu
+version: '1.0'
+main: com.example.menu.PauseMenuPlugin
+bootstrapper: com.example.menu.PauseMenuBootstrap
+api-version: '${apiVersion}'
