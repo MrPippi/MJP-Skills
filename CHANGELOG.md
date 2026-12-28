@@ -13,7 +13,9 @@
 ### Added — 真的 Minecraft 客戶端（試行）
 
 - `runtime-check.mjs --client`：用 Fabric client game test 啟動真的 26.3 客戶端，加入測試用的 Paper 伺服器，以滑鼠與鍵盤操作，由伺服器端的探測插件判定結果
-- 第一個情境是 `paper-chest-gui` 的分頁選單（左鍵、Shift 點擊、數字鍵、副手鍵、翻頁、關閉），另有拿掉點擊防護的對照組。只在本機執行，CI 尚未啟用
+- 第一個情境是 `paper-chest-gui` 的分頁選單（左鍵、Shift 點擊、數字鍵、副手鍵、翻頁、關閉），另有拿掉點擊防護的對照組
+- 第二個情境是 `paper-dialog-ui`：填寫並送出表單（文字、開關、滑桿、選項）、確認頁按鈕位置與 Esc、暫停選單的自訂頁面，另有對照組
+- `skills-runtime.yml` 新增 `client` 工作，在 CI 的虛擬螢幕上執行，並保留截圖；`--client-only` 只跑需要客戶端的情境
 
 ## [7.13.0] - 2026-12-24
 

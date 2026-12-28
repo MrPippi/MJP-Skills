@@ -35,6 +35,15 @@
     "mysql-probe": { "templates": "paper/paper-mysql-pool/examples", "include": ["com/example/coins", "com/example/probe"] },
     "nms-probe": { "templates": ["nms/nms-custom-entity/skill", "nms/nms-attribute-modifier/skill", "nms/nms-nbt-manipulation/skill", "nms/nms-scoreboard/skill", "nms/nms-packet-interceptor/skill", "nms/nms-fake-player/skill", "nms/nms-boss-event/examples", "nms/nms-block-entity/skill"], "support": ["client"], "include": ["com/example/entities", "com/example/rpg", "com/example/nbt", "com/example/display", "com/example/network", "com/example/bot", "com/example/block", "com/example/probe"] },
     "shop-client-probe": { "templates": "paper/paper-chest-gui/examples", "include": ["com/example/probe"] },
+    "pause-menu": { "templates": "paper/paper-dialog-ui/skill", "include": ["com/example/menu"] },
+    "dialog-client-probe": { "templates": "paper/paper-dialog-ui/skill", "include": ["com/example/probe"] },
+    "control-pause-menu": {
+      "like": "pause-menu",
+      "replace": [
+        { "file": "com/example/menu/gui/PreferencesDialog.java", "find": "            onSave.accept(p, parsed);\n            p.closeDialog();", "with": "            onSave.accept(p, parsed);" },
+        { "file": "com/example/menu/gui/ConfirmDialog.java", "find": "List.of(cancel, confirm))", "with": "List.of(confirm, cancel))" }
+      ]
+    },
     "control-shop-gui": {
       "like": "shop-gui",
       "replace": [
@@ -286,6 +295,26 @@
       "checks": 3,
       "expect": "fail",
       "failures": ["^nothing was taken out of the menu$"]
+    },
+    {
+      "id": "dialogs-client",
+      "skills": ["paper-dialog-ui"],
+      "mc": ["26.3"],
+      "client": "dialogs",
+      "plugins": ["pause-menu", "dialog-client-probe"],
+      "starts": 1,
+      "checks": 8
+    },
+    {
+      "id": "control-dialogs-client",
+      "skills": ["paper-dialog-ui"],
+      "mc": ["26.3"],
+      "client": "dialogs",
+      "plugins": ["control-pause-menu", "dialog-client-probe"],
+      "starts": 1,
+      "checks": 6,
+      "expect": "fail",
+      "failures": ["^a saved form closes$", "^Confirm is to the right of Cancel$"]
     },
     {
       "id": "control-checker",

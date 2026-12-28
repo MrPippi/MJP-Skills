@@ -20,6 +20,7 @@ public final class ClientChecks implements FabricClientGameTest {
         join(context, address);
         switch (scenario) {
             case "shop-menu" -> ShopMenuScenario.play(context);
+            case "dialogs" -> DialogScenario.play(context);
             default -> throw new IllegalArgumentException("Unknown client scenario: " + scenario);
         }
         // The probe judges what it saw and then stops the server

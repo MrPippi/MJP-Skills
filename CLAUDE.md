@@ -310,7 +310,7 @@ Paper API 技能（`Skills/paper/`）使用相同結構，差異：`name: paper-
    範本含 `import org.mockbukkit.` 的技能改對 `paper-api`＋MockBukkit 編譯（不用 dev bundle），其中的 JUnit 測試由 `./gradlew testSkills -Pmc=<版本>` 實際執行，有測試被跳過也算失敗；MockBukkit 版本寫在 `verify/build.gradle` 的 `targets`，升級 dev bundle 時一併確認
    不需真的遊戲客戶端就能在伺服器上驗證的行為（世界、配方、物品元件、registry、GUI、計分板、生物 AI、資料庫等；需要線上玩家時用 `support/client/` 的 `TestClient`），可在 `verify/runtime/` 加實機情境：`scenarios.json` 加一筆（插件取自哪個抽出的範本組、哪些套件進 jar、是否加入 `support/` 的共用工具、伺服器啟動幾次、預期通過幾項檢查；`"server": "folia"` 改在 Folia 上執行；`requiresEnv` 列出需要的環境變數，本機沒設定就略過、CI 沒設定算失敗，例如 `mysql-pool` 的資料庫），在 `verify/runtime/plugins/<名稱>/` 放描述檔（`api-version: '${apiVersion}'`）與繼承 `com.example.probe.Probe` 的探測類別，並把技能路徑加進 `skills-runtime.yml` 的 `paths`（`sync-catalog --check` 會檢查）。
    重要的檢查另加**對照組**，證明檢查真的抓得到錯：`plugins` 加一個 `control-<名稱>`，用 `like` 指向原本的插件、`replace` 在範本副本裡改出技能警告的錯誤（`find` 必須剛好出現一次，否則建置失敗）；情境 ID 以 `control-` 開頭，寫 `"expect": "fail"` 與 `failures`（必須失敗的檢查，正規表示式），除此之外不可有其他失敗。
-   需要真的滑鼠、鍵盤或畫面時，情境加 `"client": "<名稱>"`，並在 `verify/client/src/gametest/java/com/example/client/` 寫同名的客戶端操作（`ClientChecks` 負責加入伺服器）；是否正確仍由伺服器端的探測插件判定。這類情境只在加上 `--client` 時執行，會開啟遊戲視窗，CI 目前略過。
+   需要真的滑鼠、鍵盤或畫面時，情境加 `"client": "<名稱>"`，並在 `verify/client/src/gametest/java/com/example/client/` 寫同名的客戶端操作（`ClientChecks` 負責加入伺服器）；是否正確仍由伺服器端的探測插件判定。伺服器端看不到的事（開著哪個畫面、按鈕位置）由客戶端用聊天訊息回報。這類情境只在加上 `--client`（全部）或 `--client-only`（只跑這類）時執行，本機會開啟遊戲視窗；CI 由 `skills-runtime.yml` 的 `client` 工作在虛擬螢幕上執行，截圖附在該次執行的 artifact。
    本機執行：`./gradlew buildRuntimePlugins -Pmc=26.3` 後 `node scripts/runtime-check.mjs 26.3 --accept-eula`（會接受 Minecraft EULA）
 
 ---

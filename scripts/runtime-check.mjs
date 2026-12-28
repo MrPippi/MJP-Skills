@@ -4,7 +4,7 @@
  *
  *   node scripts/extract-skill-java.mjs 26.3
  *   (cd verify && ./gradlew buildRuntimePlugins -Pmc=26.3)
- *   node scripts/runtime-check.mjs 26.3 --accept-eula [--client] [scenario ...]
+ *   node scripts/runtime-check.mjs 26.3 --accept-eula [--client | --client-only] [scenario ...]
  *
  * --accept-eula is required: the script writes eula=true for each test server, which accepts the
  * Minecraft EULA (https://aka.ms/MinecraftEULA). The Paper build matches the dev bundle pinned in
@@ -16,7 +16,8 @@
  * Scenarios with `requiresEnv` (for example a database) are skipped when one of those variables is not set;
  * on GitHub Actions that is an error, so CI cannot skip them unnoticed.
  * Scenarios with `client` need a real Minecraft client (verify/client, a Fabric mod project): they are skipped
- * without --client. The client opens a game window; on Linux without a display, run the command under xvfb-run.
+ * without --client, and are the only ones to run with --client-only. The client opens a game window; in CI on Linux
+ * Fabric Loom starts it under xvfb-run by itself.
  * Set JAVA (or JAVA_HOME) to pick the JDK: 25 for 26.3, 21 for 1.21.11.
  */
 import fs from 'node:fs';
@@ -26,11 +27,17 @@ import { REPO_ROOT } from './lib/registry.mjs';
 import { evaluateStart, scenarioProblems, START_TIMEOUT_MS } from './lib/probe-log.mjs';
 import { downloadPaper, newServerDir, pinnedBundle, preparePaper, runServer, serverBuildFor, SERVER_PROJECTS } from './lib/paper-server.mjs';
 
+const CLIENT_MODES = ['--client-only', '--client'];
+const OPTIONS = ['--accept-eula', ...CLIENT_MODES];
+
 function parseArgs(argv) {
   const positional = argv.filter((a) => !a.startsWith('--'));
   const [mc, ...only] = positional;
-  if (!mc) throw new Error('Usage: node scripts/runtime-check.mjs <mc> --accept-eula [--client] [scenario ...]');
-  return { mc, only, acceptEula: argv.includes('--accept-eula'), withClient: argv.includes('--client') };
+  if (!mc) throw new Error('Usage: node scripts/runtime-check.mjs <mc> --accept-eula [--client | --client-only] [scenario ...]');
+  const unknown = argv.filter((a) => a.startsWith('--') && !OPTIONS.includes(a));
+  if (unknown.length) throw new Error(`Unknown option(s): ${unknown.join(', ')} (expected ${OPTIONS.join(', ')})`);
+  const client = CLIENT_MODES.find((mode) => argv.includes(mode)) ?? null;
+  return { mc, only, acceptEula: argv.includes('--accept-eula'), client };
 }
 
 function javaCommand() {
@@ -39,7 +46,7 @@ function javaCommand() {
   return 'java';
 }
 
-function loadScenarios(mc, only, withClient) {
+function loadScenarios(mc, only, client) {
   const config = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'verify', 'runtime', 'scenarios.json'), 'utf8'));
   const scenarios = config.scenarios.filter((s) => s.mc.includes(mc) && (only.length === 0 || only.includes(s.id)));
   const unknown = only.filter((id) => !config.scenarios.some((s) => s.id === id));
@@ -47,7 +54,8 @@ function loadScenarios(mc, only, withClient) {
   if (!scenarios.length) throw new Error(`No runtime scenario targets Minecraft ${mc}`);
   const badServer = scenarios.find((s) => !SERVER_PROJECTS.includes(serverOf(s)));
   if (badServer) throw new Error(`${badServer.id}: unknown server "${badServer.server}" (expected ${SERVER_PROJECTS.join(' or ')})`);
-  return withEnvironment(withClient ? scenarios : withoutClient(scenarios));
+  if (client === '--client-only') return withEnvironment(scenarios.filter((s) => s.client));
+  return withEnvironment(client ? scenarios : withoutClient(scenarios));
 }
 
 function withoutClient(scenarios) {
@@ -98,7 +106,7 @@ function pluginJars(mc, scenario) {
 async function startServer(scenario, dir, java, log) {
   let playing = null;
   const play = (stopServer) => {
-    playing = runClient(scenario.client, path.join(dir, 'client.log'), START_TIMEOUT_MS);
+    playing = runClient(scenario.client, dir, START_TIMEOUT_MS);
     // A client that failed never says it is done: do not wait for the probe's timeout. Reported below.
     playing.then((client) => client.code !== 0 && stopServer(), stopServer);
   };
@@ -160,11 +168,11 @@ function report(mc, results) {
 }
 
 async function main() {
-  const { mc, only, acceptEula, withClient } = parseArgs(process.argv.slice(2));
+  const { mc, only, acceptEula, client } = parseArgs(process.argv.slice(2));
   if (!acceptEula) {
     throw new Error('The test servers need the Minecraft EULA (https://aka.ms/MinecraftEULA). Pass --accept-eula to accept it and run.');
   }
-  const scenarios = loadScenarios(mc, only, withClient);
+  const scenarios = loadScenarios(mc, only, client);
   const java = javaCommand();
   const servers = {};
   for (const project of new Set(scenarios.map(serverOf))) {
