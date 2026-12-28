@@ -6,6 +6,7 @@
 ```
 commands: /workbench (example.workbench), /anvil (example.anvil), /trader
 anvil_max_cost: 100
+anvil_max_price: 39
 ```
 
 **Output — Brigadier registration (see `paper-brigadier-command`); each command only opens a screen for a player executor:**
@@ -24,7 +25,7 @@ public final class WorkstationsPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        PortableAnvil anvil = new PortableAnvil(100);
+        PortableAnvil anvil = new PortableAnvil(100, 39);
         getServer().getPluginManager().registerEvents(anvil, this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             Commands commands = event.registrar();

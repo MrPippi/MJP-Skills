@@ -28,8 +28,11 @@ player.openInventory(MenuType.CRAFTING.builder().title(Component.text("Portable 
 
 ```java
 AnvilView view = MenuType.ANVIL.builder().title(Component.text("Portable Anvil")).build(player);
-view.setMaximumRepairCost(100);   // vanilla limit is 40
-// PrepareAnvilEvent recomputes the view, so apply it again there
+view.setMaximumRepairCost(100);   // vanilla limit is 40; set it once, before opening
+
+// The client is not told about the raised limit: from 40 on it draws "Too Expensive!" (the item can still be taken)
+// Cap the price at 39 in PrepareAnvilEvent so that the screen shows a normal price
+if (event.getView().getRepairCost() > 39) event.getView().setRepairCost(39);
 ```
 
 ### TradeMenu.java (custom merchant)

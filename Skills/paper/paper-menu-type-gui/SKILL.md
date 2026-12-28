@@ -55,13 +55,14 @@ For a storage GUI use an `Inventory` (`paper-chest-gui`); use block-entity menu 
 | `package` | `com.example.workstations` | Output package |
 | `menus` | crafting, anvil, stonecutter, merchant | Which screens to open |
 | `anvil_max_cost` | `100` | Raise the vanilla 40-level limit for portable anvils |
+| `anvil_max_price` | `39` | Highest price charged; from 40 on the client shows "Too Expensive!" instead of the price |
 | `trades` | 1 emerald → 4 bread | Offers of the custom merchant |
 | `stock` | 20 per offer, restock daily | Shared stock for a `StockedShop` (optional) |
 
 ## Outputs
 
 - `Workstations.java` — opens portable block menus with a title
-- `PortableAnvil.java` — opens anvils, raises the cost limit for those anvils only, forgets them on close
+- `PortableAnvil.java` — opens anvils, raises the cost limit and caps the price for those anvils only, forgets them on close
 - `TradeMenu.java` — a custom merchant screen with fixed trades
 - `StockedShop.java` — a merchant with a stock shared by all players; open screens update when someone buys or the shop restocks
 
@@ -139,32 +140,40 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Portable anvil whose "Too Expensive!" limit is raised, without changing real anvils.
- * Players with a portable anvil open are tracked by UUID and dropped on close, so a real anvil opened later keeps vanilla limits.
+ * Portable anvil that also gives results above the vanilla limit of 40 levels, without changing real anvils.
+ *
+ * <p>The client is not told about the raised limit: for every price of 40 or more it draws "Too Expensive!" instead of
+ * the price, although the item can be taken. {@code maxPrice} caps what is charged: 39 keeps the screen readable,
+ * the same value as {@code maxCost} charges the full price and accepts the red text.
+ *
+ * <p>Players with a portable anvil open are tracked by UUID and dropped on close, so real anvils keep vanilla prices.
  */
 public final class PortableAnvil implements Listener {
 
     private final int maxCost;
+    private final int maxPrice;
     private final Set<UUID> open = new HashSet<>();
 
-    public PortableAnvil(int maxCost) {
+    public PortableAnvil(int maxCost, int maxPrice) {
         this.maxCost = maxCost;
+        this.maxPrice = maxPrice;
     }
 
     public void open(Player player) {
         AnvilView view = MenuType.ANVIL.builder()
                 .title(Component.text("Portable Anvil"))
                 .build(player);
-        view.setMaximumRepairCost(maxCost);
+        view.setMaximumRepairCost(maxCost);      // stays set for this view
         player.openInventory(view);
         open.add(player.getUniqueId());          // after openInventory: opening closes the previous screen first
     }
 
-    /** Runs on every input change; the cost limit must be re-applied because vanilla recomputes the view. */
+    /** Runs on every input change, after vanilla computed the result and its price. */
     @EventHandler
     public void onPrepare(PrepareAnvilEvent event) {
-        if (open.contains(event.getView().getPlayer().getUniqueId())) {
-            event.getView().setMaximumRepairCost(maxCost);
+        AnvilView view = event.getView();
+        if (open.contains(view.getPlayer().getUniqueId()) && view.getRepairCost() > maxPrice) {
+            view.setRepairCost(maxPrice);
         }
     }
 
@@ -361,7 +370,7 @@ public final class StockedShop implements Listener {
 ```
 src/main/java/com/example/workstations/
 ├── Workstations.java   <- portable block menus
-├── PortableAnvil.java  <- anvil + cost limit (Listener)
+├── PortableAnvil.java  <- anvil + cost limit + price cap (Listener)
 ├── TradeMenu.java      <- custom merchant
 └── StockedShop.java    <- merchant with shared stock, live updates (Listener)
 ```
@@ -379,7 +388,7 @@ src/main/java/com/example/workstations/
 |------|------|
 | Portable vs. block-bound | Leave `location(...)` out for portable block menus; set it only to drive a real block |
 | `checkReachable` | Default `false`. Set `true` with `location(...)` when the player must stay next to that block |
-| Anvil cost | `AnvilView#setMaximumRepairCost` (the vanilla limit is 40). Re-apply it in `PrepareAnvilEvent`; `setRepairCost` sets the price of the current result |
+| Anvil cost | `AnvilView#setMaximumRepairCost` once on the new view (the vanilla limit is 40). `setRepairCost` in `PrepareAnvilEvent` sets the price of the current result |
 | Telling your views apart | Track the players you opened a view for (UUID set, cleared on close), not the title text |
 | Merchant | `Bukkit.createMerchant()` + `MerchantRecipe`; `MenuType.MERCHANT.builder().merchant(...)` |
 | Live trade changes | Change the offers, then `MerchantView#updateRecipes()` (26.3 build 270+); on 1.21.11 open a fresh view |
@@ -392,7 +401,8 @@ src/main/java/com/example/workstations/
 |------|------|------|
 | Portable furnace accepts fuel but never smelts | Block-entity menus without `location` use a temporary block entity that never ticks | Point `location(...)` at a real furnace, or do not offer it |
 | Items vanish when a portable hopper / shulker / 9x3 menu closes | The temporary block entity is not saved | Use `Bukkit.createInventory` for storage |
-| Anvil still says "Too Expensive!" | The limit was set once and vanilla recomputed the view | Re-apply `setMaximumRepairCost` in `PrepareAnvilEvent` |
+| Anvil still says "Too Expensive!" although the item can be taken | The client draws that text for every price of 40 or more; it does not know the raised limit | Cap the price at 39 with `setRepairCost` in `PrepareAnvilEvent` (`maxPrice` in the template) |
+| Anvil gives no result above 40 levels | `setMaximumRepairCost` was called in `PrepareAnvilEvent`, after the result was computed | Set the limit on the view before opening it |
 | The menu closes immediately | `checkReachable(true)` with the player far from `location` | Leave `checkReachable` at `false` for portable menus |
 | Real anvil gets damaged by a "portable" anvil | `location(...)` pointed at that anvil | Leave `location` out |
 | `IllegalArgumentException: The given player must be ...` | `build` was called with a non-player `HumanEntity` | Build views only for online `Player`s |
