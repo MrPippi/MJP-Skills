@@ -1,0 +1,4 @@
+name: WorkstationsClientProbe
+version: '1.0'
+main: com.example.probe.workstations.WorkstationsClientProbe
+api-version: '${apiVersion}'

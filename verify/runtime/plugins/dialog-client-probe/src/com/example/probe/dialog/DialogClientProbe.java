@@ -4,29 +4,19 @@ import com.example.menu.gui.ConfirmDialog;
 import com.example.menu.gui.Dialogs;
 import com.example.menu.gui.PreferencesDialog;
 import com.example.menu.gui.PreferencesDialog.Preferences;
-import com.example.probe.Probe;
-import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import com.example.probe.player.ClientProbe;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The dialogs of paper-dialog-ui in the hands of a real client (verify/client, scenario dialogs). The client asks for
- * a page in chat ("open form"), uses it with mouse and keyboard, and reports what only a client can see
- * ("saw true the form closes"). What reached the server is checked here.
- */
-public final class DialogClientProbe extends Probe implements Listener {
+/** The dialogs of paper-dialog-ui in the hands of a real client (verify/client, scenario dialogs). */
+public final class DialogClientProbe extends ClientProbe {
 
     private static final Preferences BEFORE = new Preferences("", false, 3, "fast");
     private static final Preferences ENTERED = new Preferences("Builder", true, 10, "safe");
-    /** Starting the game takes a while, the first time also downloading it; the runner stops waiting later than this. */
-    private static final long JOIN_TIMEOUT = 4 * 60 * 20L;
 
     private final List<Preferences> saved = new ArrayList<>();
     private int confirmed;
@@ -35,35 +25,14 @@ public final class DialogClientProbe extends Probe implements Listener {
     private ConfirmDialog confirm;
 
     @Override
-    protected void start() {
+    protected void prepare() {
         Dialogs dialogs = new Dialogs(this);
         form = new PreferencesDialog(dialogs);
         confirm = new ConfirmDialog(dialogs);
-        getServer().getPluginManager().registerEvents(this, this);
-        later(JOIN_TIMEOUT, () -> {
-            check("a client joined and finished in time", false);
-            finish();
-        });
     }
 
-    @EventHandler
-    public void onChat(AsyncChatEvent event) {
-        String message = PlainTextComponentSerializer.plainText().serialize(event.message());
-        later(1L, () -> handle(event.getPlayer(), message));
-    }
-
-    private void handle(Player player, String message) {
-        String[] words = message.split(" ", 3);
-        switch (words[0]) {
-            case "open" -> open(player, words[1]);
-            case "saw" -> check(words[2], Boolean.parseBoolean(words[1]));
-            case "done" -> judge();
-            default -> throw new IllegalArgumentException("Unexpected chat message: " + message);
-        }
-    }
-
-    private void open(Player player, String page) {
-        log("open " + page + " (saved " + saved + ", confirmed " + confirmed + ")");
+    @Override
+    protected void open(Player player, String page) {
         switch (page) {
             case "form" -> form.open(player, BEFORE, (who, preferences) -> saved.add(preferences));
             case "confirm" -> confirm.open(player, "Delete home", "Delete home <yellow>base</yellow>?", who -> confirmed++);
@@ -81,11 +50,11 @@ public final class DialogClientProbe extends Probe implements Listener {
         return true;
     }
 
-    private void judge() {
+    @Override
+    protected void judge(Player player) {
         log("saved " + saved + ", confirmed " + confirmed + ", /spawn " + spawnCommands);
         check("the form is saved once, with everything the player entered", saved.equals(List.of(ENTERED)));
         check("Confirm runs its action once", confirmed == 1);
         check("a button of the pause menu dialog runs its command", spawnCommands == 1);
-        finish();
     }
 }

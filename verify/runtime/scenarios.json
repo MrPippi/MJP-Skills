@@ -34,9 +34,33 @@
     "loan-probe": { "templates": "paper/paper-temporary-inventory/examples", "support": ["client"], "include": ["com/example/loan", "com/example/probe"] },
     "mysql-probe": { "templates": "paper/paper-mysql-pool/examples", "include": ["com/example/coins", "com/example/probe"] },
     "nms-probe": { "templates": ["nms/nms-custom-entity/skill", "nms/nms-attribute-modifier/skill", "nms/nms-nbt-manipulation/skill", "nms/nms-scoreboard/skill", "nms/nms-packet-interceptor/skill", "nms/nms-fake-player/skill", "nms/nms-boss-event/examples", "nms/nms-block-entity/skill"], "support": ["client"], "include": ["com/example/entities", "com/example/rpg", "com/example/nbt", "com/example/display", "com/example/network", "com/example/bot", "com/example/block", "com/example/probe"] },
-    "shop-client-probe": { "templates": "paper/paper-chest-gui/examples", "include": ["com/example/probe"] },
+    "shop-client-probe": { "templates": "paper/paper-chest-gui/examples", "support": ["real-client"], "include": ["com/example/probe"] },
     "pause-menu": { "templates": "paper/paper-dialog-ui/skill", "include": ["com/example/menu"] },
-    "dialog-client-probe": { "templates": "paper/paper-dialog-ui/skill", "include": ["com/example/probe"] },
+    "dialog-client-probe": { "templates": "paper/paper-dialog-ui/skill", "support": ["real-client"], "include": ["com/example/probe"] },
+    "resource-pack": { "templates": "paper/paper-resource-pack/skill", "include": ["com/example/resourcepack"] },
+    "resource-pack-client-probe": { "templates": "paper/paper-resource-pack/skill", "support": ["real-client"], "include": ["com/example/probe"] },
+    "control-resource-pack": {
+      "like": "resource-pack",
+      "replace": [
+        { "file": "com/example/resourcepack/PackSpec.java", "find": "return UUID.nameUUIDFromBytes((\"resource-pack:\" + name).getBytes(StandardCharsets.UTF_8));", "with": "return UUID.randomUUID();" },
+        { "file": "com/example/resourcepack/PackDelivery.java", "find": ".replace(true)", "with": ".replace(false)" }
+      ]
+    },
+    "workstations-client-probe": { "templates": "paper/paper-menu-type-gui/skill", "support": ["real-client"], "include": ["com/example/workstations", "com/example/probe"] },
+    "control-workstations": {
+      "like": "workstations-client-probe",
+      "replace": [
+        { "file": "com/example/workstations/PortableAnvil.java", "find": "view.setRepairCost(maxPrice);", "with": "" },
+        { "file": "com/example/workstations/StockedShop.java", "find": "view.updateRecipes();", "with": "" }
+      ]
+    },
+    "custom-menu-client-probe": { "templates": "nms/nms-custom-menu/skill", "support": ["real-client"], "include": ["com/example/gui", "com/example/probe"] },
+    "control-custom-menu": {
+      "like": "custom-menu-client-probe",
+      "replace": [
+        { "file": "com/example/gui/CustomMenuListener.java", "find": "if (event.getRawSlots().stream().anyMatch(slot -> slot < 27)) {", "with": "if (false) {" }
+      ]
+    },
     "control-pause-menu": {
       "like": "pause-menu",
       "replace": [
@@ -47,7 +71,7 @@
     "control-shop-gui": {
       "like": "shop-gui",
       "replace": [
-        { "file": "com/example/shop/gui/GuiListener.java", "find": "if (!(event.getWhoClicked() instanceof Player player)) {", "with": "event.setCancelled(false); if (!(event.getWhoClicked() instanceof Player player)) {" }
+        { "file": "com/example/shop/gui/GuiListener.java", "find": "if (!(event.getWhoClicked() instanceof Player player)) {", "with": "event.setCancelled(event.getClick() == org.bukkit.event.inventory.ClickType.LEFT); if (!(event.getWhoClicked() instanceof Player player)) {" }
       ]
     },
     "control-enable-error": { "templates": [], "include": ["com/example/control"] },
@@ -283,7 +307,7 @@
       "client": "shop-menu",
       "plugins": ["shop-gui", "shop-client-probe"],
       "starts": 1,
-      "checks": 4
+      "checks": 5
     },
     {
       "id": "control-shop-menu-client",
@@ -292,7 +316,7 @@
       "client": "shop-menu",
       "plugins": ["control-shop-gui", "shop-client-probe"],
       "starts": 1,
-      "checks": 3,
+      "checks": 4,
       "expect": "fail",
       "failures": ["^nothing was taken out of the menu$"]
     },
@@ -315,6 +339,66 @@
       "checks": 6,
       "expect": "fail",
       "failures": ["^a saved form closes$", "^Confirm is to the right of Cancel$"]
+    },
+    {
+      "id": "resource-pack-client",
+      "skills": ["paper-resource-pack"],
+      "mc": ["26.3"],
+      "client": "resource-pack",
+      "plugins": ["resource-pack", "resource-pack-client-probe"],
+      "starts": 1,
+      "checks": 6
+    },
+    {
+      "id": "control-resource-pack-client",
+      "skills": ["paper-resource-pack"],
+      "mc": ["26.3"],
+      "client": "resource-pack",
+      "plugins": ["control-resource-pack", "resource-pack-client-probe"],
+      "starts": 1,
+      "checks": 5,
+      "expect": "fail",
+      "failures": ["^the update replaces the old pack$"]
+    },
+    {
+      "id": "workstations-client",
+      "skills": ["paper-menu-type-gui"],
+      "mc": ["26.3"],
+      "client": "workstations",
+      "plugins": ["workstations-client-probe"],
+      "starts": 1,
+      "checks": 11
+    },
+    {
+      "id": "control-workstations-client",
+      "skills": ["paper-menu-type-gui"],
+      "mc": ["26.3"],
+      "client": "workstations",
+      "plugins": ["control-workstations"],
+      "starts": 1,
+      "checks": 8,
+      "expect": "fail",
+      "failures": ["^the client shows a price capped below 40 levels as a normal price$", "^the player paid 39 levels$", "^a restock reaches the open screen$"]
+    },
+    {
+      "id": "custom-menu-client",
+      "skills": ["nms-custom-menu"],
+      "mc": ["26.3"],
+      "client": "custom-menu",
+      "plugins": ["custom-menu-client-probe"],
+      "starts": 1,
+      "checks": 5
+    },
+    {
+      "id": "control-custom-menu-client",
+      "skills": ["nms-custom-menu"],
+      "mc": ["26.3"],
+      "client": "custom-menu",
+      "plugins": ["control-custom-menu"],
+      "starts": 1,
+      "checks": 3,
+      "expect": "fail",
+      "failures": ["^the menu still has its items and no others$", "^the player keeps the dragged items and got nothing else$"]
     },
     {
       "id": "control-checker",

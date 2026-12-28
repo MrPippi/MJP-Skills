@@ -28,7 +28,7 @@ MJP Skills 為 AI 程式設計工具提供一套經過審核的 Paper 插件作�
 ## 亮點
 
 - **經編譯驗證**：CI 會在每次變更時，針對 Paper **1.21.11** 與 **26.3** 編譯每個完整範本；版本專屬的行會在行內標註。
-- **經實機檢查**：能在伺服器上檢查行為的技能（世界、配方、物品元件、註冊表、指令、儲存、GUI、計分板、生物 AI、Folia 排程器）也會在真的 Paper 伺服器上執行，需要時搭配模擬的線上玩家或真的 MySQL／MariaDB 資料庫，並另在 Folia 上執行；情境放在 [`verify/runtime/`](verify/runtime)。
+- **經實機檢查**：能在伺服器上檢查行為的技能（世界、配方、物品元件、註冊表、指令、儲存、GUI、計分板、生物 AI、Folia 排程器）也會在真的 Paper 伺服器上執行，需要時搭配模擬的線上玩家、真的 Minecraft 客戶端或真的 MySQL／MariaDB 資料庫，並另在 Folia 上執行；情境放在 [`verify/runtime/`](verify/runtime)。
 - **Mojang 官方名稱**：NMS 程式碼使用 Paperweight userdev，以及 Minecraft 自 26.1 起以未混淆形式發行的名稱。
 - **執行緒安全的設計**：每個技能都會說明每次呼叫是在哪個執行緒執行（主執行緒、Netty IO 或非同步）。
 - **不限工具**：開放的 [Agent Skills](https://agentskills.io) 格式可搭配 Claude Code、OpenAI Codex、Cursor、GitHub Copilot、Gemini CLI 等工具。

@@ -1,0 +1,4 @@
+name: PackDelivery
+version: '1.0'
+main: com.example.resourcepack.PackPlugin
+api-version: '${apiVersion}'

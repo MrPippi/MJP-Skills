@@ -1,51 +1,35 @@
 package com.example.probe.shop;
 
-import com.example.probe.Probe;
+import com.example.probe.player.ClientProbe;
 import com.example.shop.ShopPlugin;
 import com.example.shop.gui.PagedListMenu;
-import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * The paged shop menu of paper-chest-gui in the hands of a real client (verify/client, scenario shop-menu). The client
- * left-clicks, shift-clicks, presses 1 and F over the first entry, turns the page, closes the menu and says "done".
+ * left-clicks, shift-clicks, presses 1 and F over the first entry, turns the page and closes the menu.
  */
-public final class ShopClientProbe extends Probe implements Listener {
+public final class ShopClientProbe extends ClientProbe {
 
     private static final int PAGE = 45;
-    private static final int CLICKS_ON_ENTRY = 4;
-    /** Starting the game takes a while, the first time also downloading it; the runner stops waiting later than this. */
-    private static final long JOIN_TIMEOUT = 4 * 60 * 20L;
+    /** The ways to take an item that the client tries, see Slots#tryToTake in verify/client. */
+    private static final List<ClickType> WAYS_TO_TAKE =
+            List.of(ClickType.LEFT, ClickType.SHIFT_LEFT, ClickType.NUMBER_KEY, ClickType.SWAP_OFFHAND);
 
     private final List<Material> picked = new ArrayList<>();
     private PagedListMenu<Material> menu;
 
     @Override
-    protected void start() {
-        getServer().getPluginManager().registerEvents(this, this);
-        later(JOIN_TIMEOUT, () -> {
-            check("a client joined and finished in time", false);
-            finish();
-        });
-    }
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        later(20L, () -> open(event.getPlayer()));
-    }
-
-    private void open(Player player) {
+    protected void open(Player player, String page) {
         ShopPlugin shop = (ShopPlugin) getServer().getPluginManager().getPlugin("ShopGui");
         List<Material> entries = new ArrayList<>(Collections.nCopies(PAGE, Material.DIAMOND));
         entries.addAll(Collections.nCopies(PAGE, Material.EMERALD));
@@ -53,24 +37,17 @@ public final class ShopClientProbe extends Probe implements Listener {
         player.getInventory().clear();
         player.getInventory().setItem(0, ItemStack.of(Material.DIRT, 5));
         player.openInventory(menu.getInventory());
-        log("menu opened for " + player.getName());
     }
 
-    @EventHandler
-    public void onChat(AsyncChatEvent event) {
-        if (PlainTextComponentSerializer.plainText().serialize(event.message()).equals("done")) {
-            later(1L, () -> judge(event.getPlayer()));
-        }
-    }
-
-    private void judge(Player player) {
-        ItemStack[] items = player.getInventory().getContents();
-        log("picked " + picked + ", inventory " + Arrays.stream(items).filter(i -> i != null).toList());
-        check("every click on an entry reached the menu", picked.equals(Collections.nCopies(CLICKS_ON_ENTRY, Material.DIAMOND)));
+    @Override
+    protected void judge(Player player) {
+        List<ItemStack> items = Arrays.stream(player.getInventory().getContents()).filter(Objects::nonNull).toList();
+        log("clicks " + clickTypes + ", picked " + picked + ", inventory " + items);
+        check("the client tried every way to take an item", clickTypes.stream().limit(WAYS_TO_TAKE.size()).toList().equals(WAYS_TO_TAKE));
+        check("every click on an entry reached the menu", picked.equals(Collections.nCopies(WAYS_TO_TAKE.size(), Material.DIAMOND)));
         check("the client turned the page", first() == Material.EMERALD);
         check("the client closed the menu", player.getOpenInventory().getTopInventory().getHolder() != menu);
-        check("nothing was taken out of the menu", Arrays.stream(items).filter(i -> i != null).toList().equals(List.of(ItemStack.of(Material.DIRT, 5))));
-        finish();
+        check("nothing was taken out of the menu", items.equals(List.of(ItemStack.of(Material.DIRT, 5))));
     }
 
     private Material first() {
